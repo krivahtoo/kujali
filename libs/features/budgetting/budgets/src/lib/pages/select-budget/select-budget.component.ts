@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, inject, OnInit, ViewChild } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 
 import { cloneDeep as ___cloneDeep, flatMap as __flatMap } from 'lodash';
@@ -12,30 +12,35 @@ import { BudgetsStore, OrgBudgetsStore } from '@app/state/finance/budgetting/bud
 
 import { CreateBudgetModalComponent } from '../../components/create-budget-modal/create-budget-modal.component';
 
+import { toSignal } from '@angular/core/rxjs-interop';
+import { BudgetService } from '../../data/budget.service'; // adjust path if needed
+
 
 @Component({
   selector: 'app-select-budget',
   templateUrl: './select-budget.component.html',
-  styleUrls: ['./select-budget.component.scss', 
+  styleUrls: ['./select-budget.component.scss',
               '../../components/budget-view-styles.scss'],
 })
 /** List of all active budgets on the system. */
 export class SelectBudgetPageComponent implements OnInit
 {
+  // Inject service without constructor
+  private readonly service = inject(BudgetService);
+
   /** Overview which contains all budgets of an organisation */
-  overview$!: Observable<OrgBudgetsOverview>;
-  sharedBudgets$: Observable<any[]>;
+  overview = toSignal(this.service.overview$, { initialValue: [] });
+  sharedBudgets = toSignal(this.service.sharedBudgets$, { initialValue: [] });
+  allBudgets = toSignal(this.service.allBudgets$, { initialValue: [] });
 
   showFilter = false;
 
   // budgetsLoaded: boolean = false;
 
-  allBudgets$: Observable<{overview: BudgetRecord[], budgets: any[]}>;
-
   constructor(private _orgBudgets$$: OrgBudgetsStore,
               private _budgets$$: BudgetsStore,
               private _dialog: MatDialog,
-              private _logger: Logger) 
+              private _logger: Logger)
   { }
 
   ngOnInit() {
@@ -56,7 +61,7 @@ export class SelectBudgetPageComponent implements OnInit
     // this.dataSource.filter = filterValue.trim().toLowerCase();
   }
 
-  fieldsFilter(value: (Invoice) => boolean) {    
+  fieldsFilter(value: (Invoice) => boolean) {
     // this.filter$$.next(value);
   }
 
@@ -64,7 +69,7 @@ export class SelectBudgetPageComponent implements OnInit
     // this.showFilter = value
   }
 
-  openDialog(parent : Budget | false): void 
+  openDialog(parent : Budget | false): void
   {
     const dialog = this._dialog.open(CreateBudgetModalComponent, {
       height: 'fit-content',
@@ -77,7 +82,7 @@ export class SelectBudgetPageComponent implements OnInit
     })
   }
 
-  /** 
+  /**
    * @TODO - Review and fix
    * Returns true if the budget can be activated */
   canPromote(record: BudgetRecord) {
@@ -86,7 +91,7 @@ export class SelectBudgetPageComponent implements OnInit
   }
 
   /** Activate budget -> Promote to be used in  */
-  setActive(record: BudgetRecord) 
+  setActive(record: BudgetRecord)
   {
     const toSave = ___cloneDeep(record.budget);
 
@@ -102,7 +107,7 @@ export class SelectBudgetPageComponent implements OnInit
     this._budgets$$.update(toSave)
       .subscribe(() => {
         (<any> record).updating = false;
-        this._logger.log(() => `Updated Budget with id ${toSave.id}. Set as an active budget for this org.`) 
+        this._logger.log(() => `Updated Budget with id ${toSave.id}. Set as an active budget for this org.`)
       });
   }
 }
